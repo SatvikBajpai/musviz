@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Spotify Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 40px; 
+            background: #1a1a2e; 
+            color: white; 
+            text-align: center;
+        }
+        button { 
+            padding: 15px 30px; 
+            font-size: 18px; 
+            background: #1db954; 
+            color: white; 
+            border: none; 
+            border-radius: 25px; 
+            cursor: pointer; 
+        }
+        .result { 
+            margin-top: 30px; 
+            padding: 20px; 
+            background: rgba(255,255,255,0.1); 
+            border-radius: 10px; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🎵 Spotify Authentication Test</h1>
+    <button onclick="connectSpotify()">Connect to Spotify</button>
+    <div id="result" class="result"></div>
+    
+    <script>
+        function connectSpotify() {
+            const clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+            const redirectUri = 'http://127.0.0.1:3000/test1755321988.html';
+            const scopes = 'streaming user-read-playback-state user-modify-playback-state';
+            
+            console.log('=== SPOTIFY AUTH DEBUG ===');
+            console.log('Client ID:', clientId);
+            console.log('Redirect URI:', redirectUri);
+            console.log('Scopes:', scopes);
+            
+            const authUrl = 'https://accounts.spotify.com/authorize?' +
+                'response_type=code&' +
+                'client_id=' + encodeURIComponent(clientId) + '&' +
+                'scope=' + encodeURIComponent(scopes) + '&' +
+                'redirect_uri=' + encodeURIComponent(redirectUri);
+            
+            console.log('Final URL:', authUrl);
+            
+            document.getElementById('result').innerHTML = 
+                '<p>Redirecting to Spotify...</p><p style="font-size:12px;">' + authUrl + '</p>';
+            
+            window.location.href = authUrl;
+        }
+        
+        // Handle callback
+        function handleCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const error = urlParams.get('error');
+            
+            if (error) {
+                document.getElementById('result').innerHTML = 
+                    '<h2 style="color: #ff6b6b;">❌ Error: ' + error + '</h2>' +
+                    '<p>Authorization failed</p>';
+            } else if (code) {
+                document.getElementById('result').innerHTML = 
+                    '<h2 style="color: #1db954;">✅ SUCCESS!</h2>' +
+                    '<p>Authorization code received!</p>' +
+                    '<p>Code: ' + code.substring(0, 20) + '...</p>' +
+                    '<p>✅ Spotify connection works!</p>' +
+                    '<button onclick="location.href=\'/\'">Go to Main App</button>';
+            }
+        }
+        
+        // Run on load
+        window.onload = handleCallback;
+    </script>
+</body>
+</html>

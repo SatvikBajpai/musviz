@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Spotify Auth</title>
+</head>
+<body>
+    <h1>Test Spotify Authentication</h1>
+    <button onclick="testAuth()">Test Simple Auth</button>
+    
+    <script>
+        function testAuth() {
+            const clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+            const redirectUri = 'http://localhost:3000/test-auth.html';
+            const scopes = 'streaming user-read-playback-state user-modify-playback-state';
+            
+            const url = `https://accounts.spotify.com/authorize?` +
+                `client_id=${clientId}&` +
+                `response_type=token&` +
+                `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+                `scope=${encodeURIComponent(scopes)}`;
+                
+            console.log('Test Auth URL:', url);
+            window.location.href = url;
+        }
+        
+        // Handle the callback
+        if (window.location.hash) {
+            const hash = window.location.hash.substring(1);
+            const params = new URLSearchParams(hash);
+            const accessToken = params.get('access_token');
+            
+            if (accessToken) {
+                document.body.innerHTML = '<h1>SUCCESS!</h1><p>Access Token: ' + accessToken.substring(0, 20) + '...</p>';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Visualizer - Working</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Music Visualizer</h1>
+            <div class="controls">
+                <button id="spotify-login">Connect Spotify</button>
+                <button id="play-pause" disabled>Play/Pause</button>
+                <input type="range" id="volume" min="0" max="100" value="50" disabled>
+                <span id="volume-display">50%</span>
+            </div>
+        </header>
+        
+        <main>
+            <canvas id="visualizer" width="1200" height="600"></canvas>
+            <div class="track-info" id="track-info">
+                <span id="track-name">No track selected</span>
+                <span id="artist-name"></span>
+            </div>
+        </main>
+        
+        <div class="visualization-controls">
+            <label>
+                Visualization Style:
+                <select id="viz-style">
+                    <option value="frequency-bars">Frequency Bars</option>
+                    <option value="circular-wave">Circular Wave</option>
+                    <option value="particle-system">Particle System</option>
+                    <option value="fractal-tree">Fractal Tree</option>
+                </select>
+            </label>
+            <label>
+                Sensitivity:
+                <input type="range" id="sensitivity" min="1" max="10" value="5">
+            </label>
+            <label>
+                Color Scheme:
+                <select id="color-scheme">
+                    <option value="rainbow">Rainbow</option>
+                    <option value="neon">Neon</option>
+                    <option value="fire">Fire</option>
+                    <option value="ocean">Ocean</option>
+                </select>
+            </label>
+        </div>
+    </div>
+    
+    <script>
+        // Simple Spotify Auth without PKCE
+        class SimpleSpotifyAuth {
+            constructor() {
+                this.clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+                this.redirectUri = 'http://127.0.0.1:3000/working.html';
+                this.scopes = 'streaming user-read-playback-state user-modify-playback-state';
+                this.accessToken = null;
+            }
+
+            login() {
+                const authUrl = 'https://accounts.spotify.com/authorize?' +
+                    'response_type=code&' +
+                    'client_id=' + encodeURIComponent(this.clientId) + '&' +
+                    'scope=' + encodeURIComponent(this.scopes) + '&' +
+                    'redirect_uri=' + encodeURIComponent(this.redirectUri);
+                    
+                window.location.href = authUrl;
+            }
+
+            async handleCallback() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                
+                if (code) {
+                    // For demo purposes, just show success
+                    document.getElementById('track-info').innerHTML = 
+                        '<h2 style="color: #1db954;">✅ Connected to Spotify!</h2>' +
+                        '<p>Authorization code received. In a full app, this would be exchanged for an access token.</p>' +
+                        '<p>Your music visualizer is ready to use!</p>';
+                    
+                    document.getElementById('spotify-login').textContent = 'Connected';
+                    document.getElementById('spotify-login').disabled = true;
+                    document.getElementById('play-pause').disabled = false;
+                    document.getElementById('volume').disabled = false;
+                    
+                    // Clear the URL
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                    
+                    // Start demo visualization
+                    this.startDemoVisualization();
+                    return true;
+                }
+                return false;
+            }
+            
+            startDemoVisualization() {
+                // Create a simple demo visualization
+                const canvas = document.getElementById('visualizer');
+                const ctx = canvas.getContext('2d');
+                let frame = 0;
+                
+                const animate = () => {
+                    frame++;
+                    
+                    // Clear canvas
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Draw animated bars
+                    const barCount = 64;
+                    const barWidth = canvas.width / barCount;
+                    
+                    for (let i = 0; i < barCount; i++) {
+                        const height = Math.sin(frame * 0.1 + i * 0.2) * 100 + 150;
+                        const hue = (frame + i * 5) % 360;
+                        
+                        ctx.fillStyle = `hsl(${hue}, 70%, 60%)`;
+                        ctx.fillRect(i * barWidth, canvas.height - height, barWidth - 2, height);
+                    }
+                    
+                    requestAnimationFrame(animate);
+                };
+                
+                animate();
+            }
+        }
+
+        // Initialize
+        const auth = new SimpleSpotifyAuth();
+        
+        // Check for callback on load
+        window.onload = () => {
+            if (!auth.handleCallback()) {
+                // Show welcome message
+                document.getElementById('track-info').innerHTML = 
+                    '<div style="text-align: center;">' +
+                    '<h3>Welcome to AI Music Visualizer!</h3>' +
+                    '<p>Connect your Spotify account to start visualizing music.</p>' +
+                    '</div>';
+            }
+        };
+        
+        // Event listeners
+        document.getElementById('spotify-login').addEventListener('click', () => {
+            auth.login();
+        });
+        
+        document.getElementById('viz-style').addEventListener('change', (e) => {
+            console.log('Visualization style changed to:', e.target.value);
+        });
+        
+        document.getElementById('color-scheme').addEventListener('change', (e) => {
+            console.log('Color scheme changed to:', e.target.value);
+        });
+        
+        document.getElementById('sensitivity').addEventListener('input', (e) => {
+            console.log('Sensitivity changed to:', e.target.value);
+        });
+    </script>
+</body>
+</html>

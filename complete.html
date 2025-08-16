@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Visualizer - Complete</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Music Visualizer</h1>
+            <div class="controls">
+                <button id="spotify-login">Connect Spotify</button>
+                <button id="play-pause" disabled>Play/Pause</button>
+                <button id="start-audio" disabled>🎤 Start Audio Viz</button>
+                <input type="range" id="volume" min="0" max="100" value="50" disabled>
+                <span id="volume-display">50%</span>
+            </div>
+        </header>
+        
+        <main>
+            <canvas id="visualizer" width="1200" height="600"></canvas>
+            <div class="track-info" id="track-info">
+                <span id="track-name">Connect Spotify to see current track</span>
+                <span id="artist-name"></span>
+            </div>
+        </main>
+        
+        <div class="visualization-controls">
+            <label>
+                Visualization Style:
+                <select id="viz-style">
+                    <option value="frequency-bars">Frequency Bars</option>
+                    <option value="circular-wave">Circular Wave</option>
+                    <option value="particle-system">Particle System</option>
+                    <option value="fractal-tree">Fractal Tree</option>
+                </select>
+            </label>
+            <label>
+                Sensitivity:
+                <input type="range" id="sensitivity" min="1" max="10" value="5">
+            </label>
+            <label>
+                Color Scheme:
+                <select id="color-scheme">
+                    <option value="rainbow">Rainbow</option>
+                    <option value="neon">Neon</option>
+                    <option value="fire">Fire</option>
+                    <option value="ocean">Ocean</option>
+                </select>
+            </label>
+        </div>
+    </div>
+    
+    <script>
+        class CompleteSpotifyVisualizer {
+            constructor() {
+                this.clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+                this.clientSecret = 'YOUR_CLIENT_SECRET'; // Not needed for frontend
+                this.redirectUri = 'http://127.0.0.1:3000/complete.html';
+                this.scopes = 'streaming user-read-playback-state user-modify-playback-state user-read-currently-playing';
+                
+                this.accessToken = null;
+                this.player = null;
+                this.deviceId = null;
+                this.currentTrack = null;
+                
+                // Audio visualization
+                this.audioContext = null;
+                this.analyser = null;
+                this.dataArray = null;
+                this.source = null;
+                this.isVisualizationActive = false;
+                
+                // Canvas
+                this.canvas = document.getElementById('visualizer');
+                this.ctx = this.canvas.getContext('2d');
+                this.currentStyle = 'frequency-bars';
+                this.colorScheme = 'rainbow';
+                this.sensitivity = 5;
+                
+                this.colorPalettes = {
+                    rainbow: ['#ff0080', '#ff8000', '#ffff00', '#80ff00', '#00ff80', '#0080ff', '#8000ff'],
+                    neon: ['#ff073a', '#ff9500', '#ffdd00', '#00ff41', '#0099ff', '#b300ff'],
+                    fire: ['#ff4500', '#ff6347', '#ff8c00', '#ffd700', '#ffff00', '#ff1493'],
+                    ocean: ['#000080', '#0066cc', '#0099ff', '#00ccff', '#00ffff', '#66ffcc']
+                };
+                
+                this.initializeEventListeners();
+                this.startIdleAnimation();
+            }
+
+            // Spotify Authentication
+            async login() {
+                const authUrl = 'https://accounts.spotify.com/authorize?' +
+                    'response_type=code&' +
+                    'client_id=' + encodeURIComponent(this.clientId) + '&' +
+                    'scope=' + encodeURIComponent(this.scopes) + '&' +
+                    'redirect_uri=' + encodeURIComponent(this.redirectUri);
+                    
+                window.location.href = authUrl;
+            }
+
+            async handleCallback() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                
+                if (code) {
+                    // In a real app, you'd exchange this code for an access token
+                    // For demo, we'll simulate having an access token
+                    this.accessToken = 'demo_token_' + Date.now();
+                    
+                    document.getElementById('spotify-login').textContent = 'Connected';
+                    document.getElementById('spotify-login').disabled = true;
+                    document.getElementById('play-pause').disabled = false;
+                    document.getElementById('start-audio').disabled = false;
+                    document.getElementById('volume').disabled = false;
+                    
+                    // Initialize Spotify Player
+                    this.initializeSpotifyPlayer();
+                    
+                    // Clear URL
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                    
+                    return true;
+                }
+                return false;
+            }
+
+            initializeSpotifyPlayer() {
+                window.onSpotifyWebPlaybackSDKReady = () => {
+                    this.player = new Spotify.Player({
+                        name: 'AI Music Visualizer',
+                        getOAuthToken: cb => { 
+                            // In real app, return valid token
+                            cb(this.accessToken); 
+                        },
+                        volume: 0.5
+                    });
+
+                    this.player.addListener('ready', ({ device_id }) => {
+                        console.log('Spotify player ready with Device ID', device_id);
+                        this.deviceId = device_id;
+                        this.showConnectedMessage();
+                    });
+
+                    this.player.addListener('player_state_changed', (state) => {
+                        if (state && state.track_window && state.track_window.current_track) {
+                            this.currentTrack = state.track_window.current_track;
+                            this.updateTrackDisplay();
+                        }
+                    });
+
+                    // Connect player (will fail without real token, but that's OK for demo)
+                    this.player.connect().catch(err => {
+                        console.log('Player connection failed (expected in demo):', err);
+                        this.showDemoTrackInfo();
+                    });
+                };
+            }
+
+            showConnectedMessage() {
+                document.getElementById('track-info').innerHTML = 
+                    '<div style="text-align: center; color: #1db954;">' +
+                    '<h3>✅ Connected to Spotify!</h3>' +
+                    '<p>Click "🎤 Start Audio Viz" to begin real-time visualization</p>' +
+                    '<p>Play music in Spotify and grant microphone access for best results</p>' +
+                    '</div>';
+            }
+
+            showDemoTrackInfo() {
+                // Show demo track info since we can't get real data without backend
+                this.currentTrack = {
+                    name: "Demo Song (Play your own music!)",
+                    artists: [{ name: "Your Spotify Music" }]
+                };
+                this.updateTrackDisplay();
+                this.showConnectedMessage();
+            }
+
+            updateTrackDisplay() {
+                if (this.currentTrack) {
+                    document.getElementById('track-name').textContent = this.currentTrack.name;
+                    document.getElementById('artist-name').textContent = 
+                        this.currentTrack.artists.map(a => a.name).join(', ');
+                }
+            }
+
+            // Audio Visualization
+            async startAudioVisualization() {
+                try {
+                    // Request microphone access
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: false,
+                            noiseSuppression: false,
+                            autoGainControl: false
+                        } 
+                    });
+                    
+                    // Set up audio context
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.analyser.fftSize = 2048;
+                    
+                    // Connect microphone
+                    this.source = this.audioContext.createMediaStreamSource(stream);
+                    this.source.connect(this.analyser);
+                    
+                    // Set up data array
+                    const bufferLength = this.analyser.frequencyBinCount;
+                    this.dataArray = new Uint8Array(bufferLength);
+                    
+                    // Start visualization
+                    this.isVisualizationActive = true;
+                    this.visualize();
+                    
+                    // Update UI
+                    document.getElementById('start-audio').textContent = '🔴 Stop Audio Viz';
+                    document.getElementById('track-info').innerHTML = 
+                        '<div style="text-align: center; color: #1db954;">' +
+                        '<h3>🎵 Live Audio Visualization Active!</h3>' +
+                        '<p>Play music and watch the visuals sync to the beat</p>' +
+                        '</div>';
+                        
+                } catch (error) {
+                    console.error('Failed to access microphone:', error);
+                    alert('Microphone access denied. Please allow microphone access and try again.');
+                }
+            }
+
+            stopAudioVisualization() {
+                this.isVisualizationActive = false;
+                
+                if (this.source) {
+                    this.source.disconnect();
+                }
+                if (this.audioContext) {
+                    this.audioContext.close();
+                }
+                
+                document.getElementById('start-audio').textContent = '🎤 Start Audio Viz';
+                this.startIdleAnimation();
+            }
+
+            visualize() {
+                if (!this.isVisualizationActive) return;
+                
+                // Get frequency data
+                this.analyser.getByteFrequencyData(this.dataArray);
+                
+                // Clear canvas
+                this.ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Draw visualization based on current style
+                switch (this.currentStyle) {
+                    case 'frequency-bars':
+                        this.drawFrequencyBars();
+                        break;
+                    case 'circular-wave':
+                        this.drawCircularWave();
+                        break;
+                    case 'particle-system':
+                        this.drawParticleSystem();
+                        break;
+                    case 'fractal-tree':
+                        this.drawFractalTree();
+                        break;
+                }
+                
+                requestAnimationFrame(() => this.visualize());
+            }
+
+            drawFrequencyBars() {
+                const barCount = 128;
+                const barWidth = this.canvas.width / barCount;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                for (let i = 0; i < barCount; i++) {
+                    const barHeight = (this.dataArray[i] / 255) * this.canvas.height * (this.sensitivity / 5);
+                    
+                    const colorIndex = Math.floor((i / barCount) * colors.length);
+                    const color = colors[colorIndex];
+                    
+                    this.ctx.fillStyle = color;
+                    this.ctx.fillRect(
+                        i * barWidth, 
+                        this.canvas.height - barHeight, 
+                        barWidth - 1, 
+                        barHeight
+                    );
+                }
+            }
+
+            drawCircularWave() {
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height / 2;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                this.ctx.save();
+                this.ctx.translate(centerX, centerY);
+                
+                const points = 180;
+                for (let i = 0; i < points; i++) {
+                    const angle = (i / points) * Math.PI * 2;
+                    const amplitude = this.dataArray[Math.floor(i * this.dataArray.length / points)] / 255;
+                    const radius = 100 + (amplitude * 100 * (this.sensitivity / 5));
+                    
+                    const x = Math.cos(angle) * radius;
+                    const y = Math.sin(angle) * radius;
+                    
+                    const color = colors[Math.floor((i / points) * colors.length)];
+                    
+                    this.ctx.beginPath();
+                    this.ctx.arc(x, y, 2 + amplitude * 4, 0, Math.PI * 2);
+                    this.ctx.fillStyle = color;
+                    this.ctx.fill();
+                }
+                
+                this.ctx.restore();
+            }
+
+            drawParticleSystem() {
+                // Simplified particle system for demo
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                for (let i = 0; i < this.dataArray.length; i += 8) {
+                    const amplitude = this.dataArray[i] / 255;
+                    if (amplitude > 0.1) {
+                        const x = Math.random() * this.canvas.width;
+                        const y = Math.random() * this.canvas.height;
+                        const size = amplitude * 10 * (this.sensitivity / 5);
+                        
+                        this.ctx.beginPath();
+                        this.ctx.arc(x, y, size, 0, Math.PI * 2);
+                        this.ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)] + '80';
+                        this.ctx.fill();
+                    }
+                }
+            }
+
+            drawFractalTree() {
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                const avgAmplitude = this.dataArray.reduce((a, b) => a + b) / this.dataArray.length / 255;
+                
+                this.ctx.save();
+                this.ctx.translate(centerX, centerY);
+                this.drawBranch(0, 0, -Math.PI/2, 80 + avgAmplitude * 60, 6, colors[0], avgAmplitude);
+                this.ctx.restore();
+            }
+
+            drawBranch(x, y, angle, length, depth, color, intensity) {
+                if (depth === 0 || length < 2) return;
+                
+                const endX = x + Math.cos(angle) * length;
+                const endY = y + Math.sin(angle) * length;
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y);
+                this.ctx.lineTo(endX, endY);
+                this.ctx.lineWidth = depth + intensity * 3;
+                this.ctx.strokeStyle = color + Math.floor((depth / 6) * 255).toString(16).padStart(2, '0');
+                this.ctx.stroke();
+                
+                if (depth > 1) {
+                    const colors = this.colorPalettes[this.colorScheme];
+                    const nextColor = colors[Math.floor(Math.random() * colors.length)];
+                    const angleVariation = (Math.PI / 6) + (intensity * Math.PI / 4);
+                    
+                    this.drawBranch(endX, endY, angle - angleVariation, length * 0.7, depth - 1, nextColor, intensity);
+                    this.drawBranch(endX, endY, angle + angleVariation, length * 0.7, depth - 1, nextColor, intensity);
+                }
+            }
+
+            startIdleAnimation() {
+                let frame = 0;
+                const animate = () => {
+                    if (this.isVisualizationActive) return;
+                    
+                    frame++;
+                    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+                    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                    
+                    // Draw idle animation
+                    const centerX = this.canvas.width / 2;
+                    const centerY = this.canvas.height / 2;
+                    const colors = this.colorPalettes[this.colorScheme];
+                    
+                    for (let i = 0; i < 50; i++) {
+                        const angle = (i / 50) * Math.PI * 2 + frame * 0.02;
+                        const radius = 100 + Math.sin(frame * 0.05 + i) * 30;
+                        const x = centerX + Math.cos(angle) * radius;
+                        const y = centerY + Math.sin(angle) * radius;
+                        
+                        this.ctx.beginPath();
+                        this.ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        this.ctx.fillStyle = colors[i % colors.length] + '80';
+                        this.ctx.fill();
+                    }
+                    
+                    requestAnimationFrame(animate);
+                };
+                animate();
+            }
+
+            initializeEventListeners() {
+                document.getElementById('spotify-login').addEventListener('click', () => {
+                    this.login();
+                });
+
+                document.getElementById('start-audio').addEventListener('click', () => {
+                    if (this.isVisualizationActive) {
+                        this.stopAudioVisualization();
+                    } else {
+                        this.startAudioVisualization();
+                    }
+                });
+
+                document.getElementById('viz-style').addEventListener('change', (e) => {
+                    this.currentStyle = e.target.value;
+                });
+
+                document.getElementById('color-scheme').addEventListener('change', (e) => {
+                    this.colorScheme = e.target.value;
+                });
+
+                document.getElementById('sensitivity').addEventListener('input', (e) => {
+                    this.sensitivity = parseInt(e.target.value);
+                });
+
+                document.getElementById('volume').addEventListener('input', (e) => {
+                    const volume = parseInt(e.target.value);
+                    document.getElementById('volume-display').textContent = volume + '%';
+                    if (this.player) {
+                        this.player.setVolume(volume / 100);
+                    }
+                });
+            }
+        }
+
+        // Initialize the visualizer
+        const visualizer = new CompleteSpotifyVisualizer();
+        
+        // Handle callback on load
+        window.onload = () => {
+            visualizer.handleCallback();
+        };
+    </script>
+</body>
+</html>

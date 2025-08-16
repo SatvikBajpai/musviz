@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MusViz - Modern Music Visualizer</title>
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #1a1a2e;
+            --bg-card: rgba(26, 26, 46, 0.6);
+            --accent-primary: #1db954;
+            --accent-secondary: #1ed760;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --border: rgba(255, 255, 255, 0.1);
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 20px 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .logo-text {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            box-shadow: 0 4px 16px rgba(29, 185, 84, 0.3);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(29, 185, 84, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--glass);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--glass);
+            padding: 12px 16px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+        }
+
+        .volume-slider {
+            width: 80px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent-primary);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(29, 185, 84, 0.4);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            min-height: 0;
+        }
+
+        /* Track Info Sidebar */
+        .track-sidebar {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .album-art {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #333, #666);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+
+        .album-art img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .track-details {
+            text-align: center;
+        }
+
+        .track-name {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            line-height: 1.3;
+        }
+
+        .artist-name {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+
+        .track-progress {
+            background: rgba(255, 255, 255, 0.1);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            width: 0%;
+            transition: width 1s linear;
+        }
+
+        .time-stamps {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .audio-features {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .feature-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 16px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .feature-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .feature-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Visualizer */
+        .visualizer-container {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .visualizer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .visualizer-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff4757;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.active {
+            background: var(--accent-primary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        #visualizer {
+            width: 100%;
+            height: 400px;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Controls Panel */
+        .controls-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .select-box, .slider-container {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+        }
+
+        select {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        select option {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent-primary);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(29, 185, 84, 0.4);
+        }
+
+        .slider-value {
+            font-size: 14px;
+            font-weight: 600;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .track-sidebar {
+                grid-row: 2;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px;
+                gap: 16px;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                padding: 20px;
+            }
+            
+            .controls {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .track-sidebar {
+                padding: 20px;
+            }
+            
+            .controls-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Animations */
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header fade-in">
+            <div class="logo">
+                <div class="logo-icon">🎵</div>
+                <div class="logo-text">MusViz</div>
+            </div>
+            
+            <div class="controls">
+                <button id="spotify-login" class="btn btn-primary">
+                    <span>🎧</span>
+                    Connect Spotify
+                </button>
+                <button id="play-pause" class="btn btn-secondary" disabled>
+                    <span>⏸️</span>
+                    Play/Pause
+                </button>
+                <button id="start-audio" class="btn btn-secondary" disabled>
+                    <span>🎤</span>
+                    Start Audio Viz
+                </button>
+                <div class="volume-control">
+                    <span>🔊</span>
+                    <input type="range" id="volume" class="volume-slider" min="0" max="100" value="50" disabled>
+                    <span id="volume-display">50%</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content fade-in">
+            <!-- Track Sidebar -->
+            <aside class="track-sidebar">
+                <div class="album-art" id="album-art">
+                    🎵
+                </div>
+                
+                <div class="track-details">
+                    <div class="track-name" id="track-name">Connect Spotify</div>
+                    <div class="artist-name" id="artist-name">Start your musical journey</div>
+                    
+                    <div class="track-progress">
+                        <div class="progress-bar" id="progress-bar"></div>
+                    </div>
+                    <div class="time-stamps">
+                        <span id="current-time">0:00</span>
+                        <span id="total-time">0:00</span>
+                    </div>
+                </div>
+                
+                <div class="audio-features">
+                    <div class="feature-card">
+                        <div class="feature-value" id="energy-value">--</div>
+                        <div class="feature-label">Energy</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-value" id="dance-value">--</div>
+                        <div class="feature-label">Dance</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-value" id="valence-value">--</div>
+                        <div class="feature-label">Mood</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-value" id="tempo-value">--</div>
+                        <div class="feature-label">BPM</div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Visualizer -->
+            <main class="visualizer-container">
+                <div class="visualizer-header">
+                    <h2 class="visualizer-title">Live Visualization</h2>
+                    <div class="status-indicator">
+                        <div class="status-dot" id="status-dot"></div>
+                        <span id="status-text">Idle</span>
+                    </div>
+                </div>
+                
+                <canvas id="visualizer" width="800" height="400"></canvas>
+            </main>
+        </div>
+
+        <!-- Controls Panel -->
+        <div class="controls-panel fade-in">
+            <div class="control-group">
+                <label class="control-label">Visualization Style</label>
+                <div class="select-box">
+                    <select id="viz-style">
+                        <option value="frequency-bars">Frequency Bars</option>
+                        <option value="circular-wave">Circular Wave</option>
+                        <option value="particle-system">Particle System</option>
+                        <option value="fractal-tree">Fractal Tree</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">Color Scheme</label>
+                <div class="select-box">
+                    <select id="color-scheme">
+                        <option value="rainbow">Rainbow</option>
+                        <option value="neon">Neon</option>
+                        <option value="fire">Fire</option>
+                        <option value="ocean">Ocean</option>
+                        <option value="purple">Purple Haze</option>
+                        <option value="cyberpunk">Cyberpunk</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">Sensitivity</label>
+                <div class="slider-container">
+                    <input type="range" id="sensitivity" class="slider" min="1" max="10" value="5">
+                    <span class="slider-value" id="sensitivity-value">5</span>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">Smoothing</label>
+                <div class="slider-container">
+                    <input type="range" id="smoothing" class="slider" min="0" max="100" value="50">
+                    <span class="slider-value" id="smoothing-value">50%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ModernMusicVisualizer {
+            constructor() {
+                this.clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+                this.redirectUri = 'http://127.0.0.1:3000/modern.html';
+                this.scopes = 'streaming user-read-playback-state user-modify-playback-state user-read-currently-playing';
+                
+                this.accessToken = null;
+                this.player = null;
+                this.deviceId = null;
+                this.currentTrack = null;
+                
+                // Audio visualization
+                this.audioContext = null;
+                this.analyser = null;
+                this.dataArray = null;
+                this.source = null;
+                this.isVisualizationActive = false;
+                
+                // Canvas
+                this.canvas = document.getElementById('visualizer');
+                this.ctx = this.canvas.getContext('2d');
+                this.currentStyle = 'frequency-bars';
+                this.colorScheme = 'rainbow';
+                this.sensitivity = 5;
+                this.smoothing = 50;
+                
+                this.colorPalettes = {
+                    rainbow: ['#ff0080', '#ff8000', '#ffff00', '#80ff00', '#00ff80', '#0080ff', '#8000ff'],
+                    neon: ['#ff073a', '#ff9500', '#ffdd00', '#00ff41', '#0099ff', '#b300ff'],
+                    fire: ['#ff4500', '#ff6347', '#ff8c00', '#ffd700', '#ffff00', '#ff1493'],
+                    ocean: ['#000080', '#0066cc', '#0099ff', '#00ccff', '#00ffff', '#66ffcc'],
+                    purple: ['#9b59b6', '#8e44ad', '#663399', '#7b68ee', '#9370db', '#ba55d3'],
+                    cyberpunk: ['#00ffff', '#ff00ff', '#ffff00', '#00ff00', '#ff0080', '#8000ff']
+                };
+                
+                this.initializeEventListeners();
+                this.startIdleAnimation();
+                this.setupCanvas();
+            }
+
+            setupCanvas() {
+                const resizeCanvas = () => {
+                    const container = this.canvas.parentElement;
+                    const rect = container.getBoundingClientRect();
+                    this.canvas.width = Math.floor(rect.width - 60);
+                    this.canvas.height = 400;
+                };
+                
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+            }
+
+            async login() {
+                const authUrl = 'https://accounts.spotify.com/authorize?' +
+                    'response_type=code&' +
+                    'client_id=' + encodeURIComponent(this.clientId) + '&' +
+                    'scope=' + encodeURIComponent(this.scopes) + '&' +
+                    'redirect_uri=' + encodeURIComponent(this.redirectUri);
+                    
+                window.location.href = authUrl;
+            }
+
+            async handleCallback() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                
+                if (code) {
+                    this.accessToken = 'demo_token_' + Date.now();
+                    
+                    // Update UI
+                    document.getElementById('spotify-login').innerHTML = '<span>✅</span> Connected';
+                    document.getElementById('spotify-login').disabled = true;
+                    document.getElementById('play-pause').disabled = false;
+                    document.getElementById('start-audio').disabled = false;
+                    document.getElementById('volume').disabled = false;
+                    
+                    this.updateStatus('Connected', true);
+                    this.showDemoTrackInfo();
+                    
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                    return true;
+                }
+                return false;
+            }
+
+            showDemoTrackInfo() {
+                // Show connection message instead of fake data
+                document.getElementById('track-name').textContent = "MusViz Connected!";
+                document.getElementById('artist-name').textContent = "Start playing music in Spotify to see track info";
+                document.getElementById('album-art').innerHTML = `
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">
+                        <div style="font-size: 48px; margin-bottom: 16px;">🎵</div>
+                        <div style="font-size: 14px; text-align: center; line-height: 1.4;">
+                            Play music in Spotify<br>
+                            to see album art
+                        </div>
+                    </div>
+                `;
+                
+                // Show placeholder audio features
+                document.getElementById('energy-value').textContent = '--';
+                document.getElementById('dance-value').textContent = '--';
+                document.getElementById('valence-value').textContent = '--';
+                document.getElementById('tempo-value').textContent = '--';
+                
+                // Try to get real current playing track (this will fail without proper token but shows the attempt)
+                this.tryGetCurrentTrack();
+            }
+
+            async tryGetCurrentTrack() {
+                // This is a demonstration of how to get real track data
+                // In production, you'd need a backend to handle the OAuth flow properly
+                
+                // For now, show instructions to user
+                setTimeout(() => {
+                    const trackInfo = document.getElementById('track-name');
+                    trackInfo.textContent = "Real-time track detection requires backend setup";
+                    
+                    document.getElementById('artist-name').textContent = 
+                        "Currently showing demo visualization - audio analysis works with any music!";
+                }, 3000);
+                
+                // Note: Real implementation would look like this:
+                // const response = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+                //     headers: { 'Authorization': `Bearer ${this.accessToken}` }
+                // });
+                // const track = await response.json();
+            }
+
+            updateTrackDisplay() {
+                if (this.currentTrack) {
+                    document.getElementById('track-name').textContent = this.currentTrack.name;
+                    document.getElementById('artist-name').textContent = 
+                        this.currentTrack.artists.map(a => a.name).join(', ');
+                    
+                    // Update album art
+                    const albumArt = document.getElementById('album-art');
+                    if (this.currentTrack.album?.images?.[0]?.url) {
+                        albumArt.innerHTML = `<img src="${this.currentTrack.album.images[0].url}" alt="Album Art">`;
+                    }
+                    
+                    // Update duration
+                    const totalTime = this.formatTime(this.currentTrack.duration_ms);
+                    document.getElementById('total-time').textContent = totalTime;
+                }
+            }
+
+            // Audio features will be shown when real track data is available
+            // For now, keeping placeholders
+
+            formatTime(ms) {
+                const minutes = Math.floor(ms / 60000);
+                const seconds = Math.floor((ms % 60000) / 1000);
+                return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            async startAudioVisualization() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: false,
+                            noiseSuppression: false,
+                            autoGainControl: false
+                        } 
+                    });
+                    
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.analyser.fftSize = 2048;
+                    this.analyser.smoothingTimeConstant = this.smoothing / 100;
+                    
+                    this.source = this.audioContext.createMediaStreamSource(stream);
+                    this.source.connect(this.analyser);
+                    
+                    const bufferLength = this.analyser.frequencyBinCount;
+                    this.dataArray = new Uint8Array(bufferLength);
+                    
+                    this.isVisualizationActive = true;
+                    this.visualize();
+                    
+                    // Update UI
+                    document.getElementById('start-audio').innerHTML = '<span>🔴</span> Stop Audio Viz';
+                    this.updateStatus('Live Visualization', true);
+                    
+                } catch (error) {
+                    console.error('Failed to access microphone:', error);
+                    alert('Microphone access denied. Please allow microphone access and try again.');
+                }
+            }
+
+            stopAudioVisualization() {
+                this.isVisualizationActive = false;
+                
+                if (this.source) this.source.disconnect();
+                if (this.audioContext) this.audioContext.close();
+                
+                document.getElementById('start-audio').innerHTML = '<span>🎤</span> Start Audio Viz';
+                this.updateStatus('Connected', true);
+                this.startIdleAnimation();
+            }
+
+            updateStatus(text, active = false) {
+                document.getElementById('status-text').textContent = text;
+                const dot = document.getElementById('status-dot');
+                if (active) {
+                    dot.classList.add('active');
+                } else {
+                    dot.classList.remove('active');
+                }
+            }
+
+            visualize() {
+                if (!this.isVisualizationActive) return;
+                
+                this.analyser.getByteFrequencyData(this.dataArray);
+                
+                // Clear canvas with fade effect
+                this.ctx.fillStyle = 'rgba(10, 10, 15, 0.1)';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Draw visualization
+                switch (this.currentStyle) {
+                    case 'frequency-bars':
+                        this.drawModernFrequencyBars();
+                        break;
+                    case 'circular-wave':
+                        this.drawModernCircularWave();
+                        break;
+                    case 'particle-system':
+                        this.drawModernParticleSystem();
+                        break;
+                    case 'fractal-tree':
+                        this.drawModernFractalTree();
+                        break;
+                }
+                
+                requestAnimationFrame(() => this.visualize());
+            }
+
+            drawModernFrequencyBars() {
+                const barCount = 128;
+                const barWidth = this.canvas.width / barCount;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                for (let i = 0; i < barCount; i++) {
+                    const barHeight = (this.dataArray[i] / 255) * this.canvas.height * (this.sensitivity / 5);
+                    
+                    const colorIndex = Math.floor((i / barCount) * colors.length);
+                    const nextColorIndex = (colorIndex + 1) % colors.length;
+                    const mixRatio = ((i / barCount) * colors.length) % 1;
+                    
+                    const gradient = this.ctx.createLinearGradient(0, this.canvas.height - barHeight, 0, this.canvas.height);
+                    gradient.addColorStop(0, colors[colorIndex]);
+                    gradient.addColorStop(1, colors[nextColorIndex]);
+                    
+                    this.ctx.fillStyle = gradient;
+                    this.ctx.fillRect(i * barWidth, this.canvas.height - barHeight, barWidth - 2, barHeight);
+                    
+                    // Add glow effect
+                    if (barHeight > 50) {
+                        this.ctx.shadowColor = colors[colorIndex];
+                        this.ctx.shadowBlur = 20;
+                        this.ctx.fillRect(i * barWidth, this.canvas.height - barHeight, barWidth - 2, barHeight);
+                        this.ctx.shadowBlur = 0;
+                    }
+                }
+            }
+
+            drawModernCircularWave() {
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height / 2;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                this.ctx.save();
+                this.ctx.translate(centerX, centerY);
+                
+                const points = 180;
+                const path = new Path2D();
+                
+                for (let i = 0; i < points; i++) {
+                    const angle = (i / points) * Math.PI * 2;
+                    const amplitude = this.dataArray[Math.floor(i * this.dataArray.length / points)] / 255;
+                    const radius = 80 + (amplitude * 120 * (this.sensitivity / 5));
+                    
+                    const x = Math.cos(angle) * radius;
+                    const y = Math.sin(angle) * radius;
+                    
+                    if (i === 0) {
+                        path.moveTo(x, y);
+                    } else {
+                        path.lineTo(x, y);
+                    }
+                }
+                
+                path.closePath();
+                
+                // Create gradient
+                const gradient = this.ctx.createRadialGradient(0, 0, 0, 0, 0, 200);
+                colors.forEach((color, index) => {
+                    gradient.addColorStop(index / (colors.length - 1), color + '80');
+                });
+                
+                this.ctx.fillStyle = gradient;
+                this.ctx.fill(path);
+                
+                this.ctx.strokeStyle = colors[0];
+                this.ctx.lineWidth = 2;
+                this.ctx.stroke(path);
+                
+                this.ctx.restore();
+            }
+
+            drawModernParticleSystem() {
+                const colors = this.colorPalettes[this.colorScheme];
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height / 2;
+                
+                for (let i = 0; i < this.dataArray.length; i += 4) {
+                    const amplitude = this.dataArray[i] / 255;
+                    if (amplitude > 0.1) {
+                        const angle = (i / this.dataArray.length) * Math.PI * 2;
+                        const distance = amplitude * 200 * (this.sensitivity / 5);
+                        
+                        const x = centerX + Math.cos(angle) * distance;
+                        const y = centerY + Math.sin(angle) * distance;
+                        const size = amplitude * 8;
+                        
+                        const gradient = this.ctx.createRadialGradient(x, y, 0, x, y, size);
+                        gradient.addColorStop(0, colors[i % colors.length]);
+                        gradient.addColorStop(1, colors[i % colors.length] + '00');
+                        
+                        this.ctx.fillStyle = gradient;
+                        this.ctx.beginPath();
+                        this.ctx.arc(x, y, size, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                }
+            }
+
+            drawModernFractalTree() {
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height;
+                const colors = this.colorPalettes[this.colorScheme];
+                
+                const avgAmplitude = this.dataArray.reduce((a, b) => a + b) / this.dataArray.length / 255;
+                
+                this.ctx.save();
+                this.ctx.translate(centerX, centerY);
+                this.drawBranch(0, 0, -Math.PI/2, 100 + avgAmplitude * 80, 7, colors[0], avgAmplitude);
+                this.ctx.restore();
+            }
+
+            drawBranch(x, y, angle, length, depth, color, intensity) {
+                if (depth === 0 || length < 3) return;
+                
+                const endX = x + Math.cos(angle) * length;
+                const endY = y + Math.sin(angle) * length;
+                
+                const gradient = this.ctx.createLinearGradient(x, y, endX, endY);
+                gradient.addColorStop(0, color);
+                gradient.addColorStop(1, color + '80');
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y);
+                this.ctx.lineTo(endX, endY);
+                this.ctx.lineWidth = depth + intensity * 4;
+                this.ctx.strokeStyle = gradient;
+                this.ctx.stroke();
+                
+                if (depth > 1) {
+                    const colors = this.colorPalettes[this.colorScheme];
+                    const nextColor = colors[Math.floor(Math.random() * colors.length)];
+                    const angleVariation = (Math.PI / 5) + (intensity * Math.PI / 3);
+                    
+                    this.drawBranch(endX, endY, angle - angleVariation, length * 0.75, depth - 1, nextColor, intensity);
+                    this.drawBranch(endX, endY, angle + angleVariation, length * 0.75, depth - 1, nextColor, intensity);
+                }
+            }
+
+            startIdleAnimation() {
+                let frame = 0;
+                const animate = () => {
+                    if (this.isVisualizationActive) return;
+                    
+                    frame++;
+                    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.05)';
+                    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                    
+                    // Modern idle animation
+                    const centerX = this.canvas.width / 2;
+                    const centerY = this.canvas.height / 2;
+                    const colors = this.colorPalettes[this.colorScheme];
+                    
+                    for (let i = 0; i < 60; i++) {
+                        const angle = (i / 60) * Math.PI * 2 + frame * 0.01;
+                        const radius = 100 + Math.sin(frame * 0.02 + i * 0.1) * 40;
+                        const x = centerX + Math.cos(angle) * radius;
+                        const y = centerY + Math.sin(angle) * radius;
+                        
+                        const gradient = this.ctx.createRadialGradient(x, y, 0, x, y, 6);
+                        gradient.addColorStop(0, colors[i % colors.length] + '80');
+                        gradient.addColorStop(1, colors[i % colors.length] + '00');
+                        
+                        this.ctx.fillStyle = gradient;
+                        this.ctx.beginPath();
+                        this.ctx.arc(x, y, 4, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                    
+                    requestAnimationFrame(animate);
+                };
+                animate();
+            }
+
+            initializeEventListeners() {
+                document.getElementById('spotify-login').addEventListener('click', () => {
+                    this.login();
+                });
+
+                document.getElementById('start-audio').addEventListener('click', () => {
+                    if (this.isVisualizationActive) {
+                        this.stopAudioVisualization();
+                    } else {
+                        this.startAudioVisualization();
+                    }
+                });
+
+                document.getElementById('viz-style').addEventListener('change', (e) => {
+                    this.currentStyle = e.target.value;
+                });
+
+                document.getElementById('color-scheme').addEventListener('change', (e) => {
+                    this.colorScheme = e.target.value;
+                });
+
+                document.getElementById('sensitivity').addEventListener('input', (e) => {
+                    this.sensitivity = parseInt(e.target.value);
+                    document.getElementById('sensitivity-value').textContent = e.target.value;
+                });
+
+                document.getElementById('smoothing').addEventListener('input', (e) => {
+                    this.smoothing = parseInt(e.target.value);
+                    document.getElementById('smoothing-value').textContent = e.target.value + '%';
+                    if (this.analyser) {
+                        this.analyser.smoothingTimeConstant = this.smoothing / 100;
+                    }
+                });
+
+                document.getElementById('volume').addEventListener('input', (e) => {
+                    const volume = parseInt(e.target.value);
+                    document.getElementById('volume-display').textContent = volume + '%';
+                });
+            }
+        }
+
+        // Initialize
+        const visualizer = new ModernMusicVisualizer();
+        
+        window.onload = () => {
+            visualizer.handleCallback();
+        };
+    </script>
+</body>
+</html>

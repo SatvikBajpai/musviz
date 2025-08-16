@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Visualizer - Fresh</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Music Visualizer</h1>
+            <div class="controls">
+                <button id="spotify-login">Connect Spotify</button>
+                <button id="play-pause" disabled>Play/Pause</button>
+                <button id="discover-music" disabled>🎵 Discover</button>
+                <input type="range" id="volume" min="0" max="100" value="50" disabled>
+                <span id="volume-display">50%</span>
+            </div>
+        </header>
+        
+        <main>
+            <canvas id="visualizer" width="1200" height="600"></canvas>
+            <div class="track-info" id="track-info">
+                <span id="track-name">No track selected</span>
+                <span id="artist-name"></span>
+            </div>
+        </main>
+        
+        <div class="visualization-controls">
+            <label>
+                Visualization Style:
+                <select id="viz-style">
+                    <option value="frequency-bars">Frequency Bars</option>
+                    <option value="circular-wave">Circular Wave</option>
+                    <option value="particle-system">Particle System</option>
+                    <option value="fractal-tree">Fractal Tree</option>
+                </select>
+            </label>
+            <label>
+                Sensitivity:
+                <input type="range" id="sensitivity" min="1" max="10" value="5">
+            </label>
+            <label>
+                Color Scheme:
+                <select id="color-scheme">
+                    <option value="rainbow">Rainbow</option>
+                    <option value="neon">Neon</option>
+                    <option value="fire">Fire</option>
+                    <option value="ocean">Ocean</option>
+                </select>
+            </label>
+        </div>
+    </div>
+    
+    <script>
+        class SpotifyAuth {
+            constructor() {
+                this.clientId = 'ccfe04e1660646d0a0cc6a4a8449da94';
+                this.redirectUri = 'http://127.0.0.1:3000/fresh.html';
+                this.scopes = [
+                    'streaming',
+                    'user-read-playback-state',
+                    'user-modify-playback-state'
+                ];
+                this.accessToken = null;
+            }
+
+            async login() {
+                console.log('Client ID:', this.clientId);
+                console.log('Redirect URI:', this.redirectUri);
+                console.log('Encoded Redirect URI:', encodeURIComponent(this.redirectUri));
+                
+                const url = `https://accounts.spotify.com/authorize?` +
+                    `client_id=${this.clientId}&` +
+                    `response_type=token&` +
+                    `redirect_uri=${encodeURIComponent(this.redirectUri)}&` +
+                    `scope=${encodeURIComponent(this.scopes.join(' '))}`;
+                    
+                console.log('Full Auth URL:', url);
+                
+                // Let's also try without the path first
+                const simpleUri = 'http://127.0.0.1:3000';
+                console.log('Trying simple URI:', simpleUri);
+                
+                const simpleUrl = `https://accounts.spotify.com/authorize?` +
+                    `client_id=${this.clientId}&` +
+                    `response_type=token&` +
+                    `redirect_uri=${encodeURIComponent(simpleUri)}&` +
+                    `scope=${encodeURIComponent(this.scopes.join(' '))}`;
+                    
+                window.location.href = simpleUrl;
+            }
+        }
+
+        // Initialize
+        const spotifyAuth = new SpotifyAuth();
+        
+        // Handle callback
+        if (window.location.hash) {
+            const hash = window.location.hash.substring(1);
+            const params = new URLSearchParams(hash);
+            const accessToken = params.get('access_token');
+            
+            if (accessToken) {
+                document.querySelector('#track-info').innerHTML = 
+                    '<h2 style="color: #4ecdc4;">✅ SUCCESS!</h2><p>Spotify Connected! Access token: ' + 
+                    accessToken.substring(0, 20) + '...</p>';
+                document.querySelector('#spotify-login').textContent = 'Connected';
+                document.querySelector('#spotify-login').disabled = true;
+            }
+        }
+        
+        // Event listener
+        document.getElementById('spotify-login').addEventListener('click', () => {
+            spotifyAuth.login();
+        });
+    </script>
+</body>
+</html>
